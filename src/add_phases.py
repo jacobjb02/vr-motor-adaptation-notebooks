@@ -33,7 +33,8 @@ def df_add_phases(
                        
                        trial_lo = np.array([1,21,53,203,275,425]),
 
-                       trial_hi = np.array([20,52,202,274,424,496])
+                       trial_hi = np.array([20,52,202,274,424,496]),
+                        ppid_col='ppid_full'
     
                       ):
 
@@ -53,9 +54,9 @@ def df_add_phases(
         df.loc[mask, 'phase'] = name
 
 
-    df['phase_target_trial_num'] = df.groupby(['ppid_full', 'phase', 'target_x_label'], observed=True).cumcount() + 1
+    df['phase_target_trial_num'] = df.groupby([ppid_col, 'phase', 'target_x_label'], observed=True).cumcount() + 1
     
-    df['phase_trial_num'] = df.groupby(['ppid_full', 'phase'],  observed=True).cumcount() + 1
+    df['phase_trial_num'] = df.groupby([ppid_col, 'phase'],  observed=True).cumcount() + 1
 
 
     return df

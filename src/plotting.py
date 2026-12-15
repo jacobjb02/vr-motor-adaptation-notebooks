@@ -97,6 +97,9 @@ def plot_trial_schedule(
     sns.set_theme()
     sns.set_style("white")
 
+    # grab a single random participant's data
+    
+
         
     # build grid
     g = sns.relplot(
@@ -1891,18 +1894,17 @@ def plot_slopes(
     )
 
     
-    # violins
+    # boxplots
     g.map_dataframe(
-        sns.violinplot,
+        sns.boxplot,
         x=x_col,
         y=y_col,
         hue=hue_var,
         palette=TARGET_PALETTE,
-        inner=None,
         dodge=True,
-        width=0.8,
-        alpha=0.1,
-        gap=0.1
+        width=0.6,
+        showfliers=False,
+        boxprops={'alpha': 0.15}
     )
 
     # mean & slopes pointplot
