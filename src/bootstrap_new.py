@@ -27,7 +27,7 @@ def run_bootstrap_new(
     n_trials = 8,
     water_speed_col = 'speed_label',
     compare_phase_str = 'baseline',
-    washout_str = 'washout_1',
+    washout_vals = ['washout_1'],
     n_resamples=10000
 ):
 
@@ -36,12 +36,12 @@ def run_bootstrap_new(
         max_trials = phase_to_compare[trial_col].max()
         phase_subset = phase_to_compare[phase_to_compare[trial_col] >= max_trials - (n_trials-1)]
         # get baseline means
-        phase_means = (phase_subset.groupby([ppid_col, target_col, water_speed_col], observed=True)[y_col].mean().reset_index(name='avg_phase_dev'))    
+        phase_means = (phase_subset.groupby([experiment_col, ppid_col, target_col, water_speed_col], observed=True)[y_col].mean().reset_index(name='avg_phase_dev'))    
 
         # get washout still-water subset
-        washout = data[(data[phase_col] == washout_str) & (data[water_state_col] == 0)]
+        washout = data[data[phase_col].isin(washout_vals) & (data[water_state_col] == 0)]
         
-        merged_df = pd.merge(phase_means, washout[[ppid_col, target_col, trial_col, water_speed_col, y_col]], on=[ppid_col, target_col, water_speed_col])
+        merged_df = pd.merge(phase_means, washout[[experiment_col, ppid_col, target_col, trial_col, water_speed_col, y_col]], on=[experiment_col, ppid_col, target_col, water_speed_col])
         # difference between ppid trial per target and their average launch deviation at the end of the phase
         merged_df['diff'] = merged_df[y_col] - merged_df['avg_phase_dev']
 
@@ -49,10 +49,14 @@ def run_bootstrap_new(
         results = []
 
         # loop through each target
-        group_cols = [target_col, trial_col, water_speed_col]
+        group_cols = [target_col, trial_col, water_speed_col, experiment_col] # added experiment col
 
-        for (target, trial, ws_val), group in merged_df.groupby(group_cols, observed=True):
+        for (target, trial, ws_val, experiment), group in merged_df.groupby(group_cols, observed=True):
             diffs = group['diff'].to_numpy()
+
+            if len(diffs) < 2:
+                print(f"Skipping n={len(diffs)} | experiment={experiment} | water_speed={ws_val} | target={target} | trial={trial}")
+                continue
 
             # SciPy bootstrap
             res = stats.bootstrap(
@@ -65,23 +69,23 @@ def run_bootstrap_new(
                 )
 
 
-            if trial == 294 or trial == 301: # 203, 209
-                print(f"comparing washout to {compare_phase_str} | experiment = {ws_val} | target = {target} | trial = {trial}")
+            # if trial == 294 or trial == 301: # 203, 209
+            print(f"comparing washout to {compare_phase_str} | experiment = {experiment} | water_speed = {ws_val} | target = {target} | trial = {trial}")
 
-                # CI bounds
-                ci_low = res.confidence_interval.low
-                ci_high = res.confidence_interval.high
+             # CI bounds
+            ci_low = res.confidence_interval.low
+            ci_high = res.confidence_interval.high
 
-                plt.hist(res.bootstrap_distribution.flatten(), bins=30, alpha=0.7)
+            plt.hist(res.bootstrap_distribution.flatten(), bins=30, alpha=0.7)
 
-                # show CI
-                plt.axvspan(ci_low, ci_high, color='green', alpha=0.15)
-                # show vertical line at 0
-                plt.axvline(x=0, color='red', linestyle='--', linewidth=3.0, alpha=0.7)
+            # show CI
+            plt.axvspan(ci_low, ci_high, color='green', alpha=0.15)
+            # show vertical line at 0
+            plt.axvline(x=0, color='red', linestyle='--', linewidth=3.0, alpha=0.7)
                 
-                plt.xlabel('Bootstrapped Mean Launch Deviation Diffs')
-                plt.ylabel('Count')
-                plt.show()
+            plt.xlabel('Bootstrapped Mean Launch Deviation Diffs')
+            plt.ylabel('Count')
+            plt.show()
 
 
             # if compare_phase_str == 'baseline':
@@ -108,6 +112,7 @@ def run_bootstrap_new(
 
             # return dictionary
             results.append({
+                        'experiment':experiment,
                         'water_speed':ws_val,
                         'target': target,
                         'trial': trial,
@@ -121,7 +126,7 @@ def run_bootstrap_new(
             
                 
 
-        return pd.DataFrame(results).sort_values(['water_speed','target','trial'])
+        return pd.DataFrame(results).sort_values(['experiment','water_speed','target','trial'])
 
 
 # ////////
