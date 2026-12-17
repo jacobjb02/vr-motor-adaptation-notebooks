@@ -77,6 +77,7 @@ def run_bootstrap_new(
             ci_high = res.confidence_interval.high
 
             plt.hist(res.bootstrap_distribution.flatten(), bins=30, alpha=0.7)
+            plt.xlim(-10,20)
 
             # show CI
             plt.axvspan(ci_low, ci_high, color='green', alpha=0.15)
