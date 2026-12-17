@@ -28,6 +28,7 @@ def run_bootstrap_new(
     water_speed_col = 'speed_label',
     compare_phase_str = 'baseline',
     washout_vals = ['washout_1'],
+    include_phases=False,
     n_resamples=10000
 ):
 
@@ -40,8 +41,14 @@ def run_bootstrap_new(
 
         # get washout still-water subset
         washout = data[data[phase_col].isin(washout_vals) & (data[water_state_col] == 0)]
-        
-        merged_df = pd.merge(phase_means, washout[[experiment_col, ppid_col, target_col, trial_col, water_speed_col, y_col]], on=[experiment_col, ppid_col, target_col, water_speed_col])
+
+        if include_phases == False:
+            
+            merged_df = pd.merge(phase_means, washout[[experiment_col, ppid_col, target_col, trial_col, water_speed_col, y_col]], on=[experiment_col, ppid_col, target_col, water_speed_col])
+
+        else:
+            merged_df = pd.merge(phase_means, washout[[experiment_col, phase_col, ppid_col, target_col, trial_col, water_speed_col, y_col]], on=[experiment_col, ppid_col, target_col, water_speed_col])
+            
         # difference between ppid trial per target and their average launch deviation at the end of the phase
         merged_df['diff'] = merged_df[y_col] - merged_df['avg_phase_dev']
 
@@ -49,85 +56,175 @@ def run_bootstrap_new(
         results = []
 
         # loop through each target
-        group_cols = [target_col, trial_col, water_speed_col, experiment_col] # added experiment col
 
-        for (target, trial, ws_val, experiment), group in merged_df.groupby(group_cols, observed=True):
-            diffs = group['diff'].to_numpy()
+        if include_phases == False:
+            group_cols = [target_col, trial_col, water_speed_col, experiment_col] # added experiment col
 
-            if len(diffs) < 2:
-                print(f"Skipping n={len(diffs)} | experiment={experiment} | water_speed={ws_val} | target={target} | trial={trial}")
-                continue
-
-            # SciPy bootstrap
-            res = stats.bootstrap(
-                            (diffs,), 
-                            np.mean, 
-                            confidence_level=0.99375, 
-                            n_resamples=n_resamples, 
-                            method='BCa',
-                            random_state=1
-                )
+        else:
+            group_cols = [phase_col, target_col, trial_col, water_speed_col, experiment_col] # added experiment col
 
 
-            # if trial == 294 or trial == 301: # 203, 209
-            print(f"comparing washout to {compare_phase_str} | experiment = {experiment} | water_speed = {ws_val} | target = {target} | trial = {trial}")
+        if include_phases == False:
+            
+            for (target, trial, ws_val, experiment), group in merged_df.groupby(group_cols, observed=True):
+                diffs = group['diff'].to_numpy()
+    
+                if len(diffs) < 2:
+                    print(f"Skipping n={len(diffs)} | experiment={experiment} | water_speed={ws_val} | target={target} | trial={trial}")
+                    continue
+    
+                # SciPy bootstrap
+                res = stats.bootstrap(
+                                (diffs,), 
+                                np.mean, 
+                                confidence_level=0.99375, 
+                                n_resamples=n_resamples, 
+                                method='BCa',
+                                random_state=1
+                    )
+    
+    
+                # if trial == 294 or trial == 301: # 203, 209
+                print(f"comparing washout to {compare_phase_str} | experiment = {experiment} | water_speed = {ws_val} | target = {target} | trial = {trial}")
+    
+                 # CI bounds
+                ci_low = res.confidence_interval.low
+                ci_high = res.confidence_interval.high
+    
+                plt.hist(res.bootstrap_distribution.flatten(), bins=30, alpha=0.7)
+                plt.xlim(-10,20)
+    
+                # show CI
+                plt.axvspan(ci_low, ci_high, color='green', alpha=0.15)
+                # show vertical line at 0
+                plt.axvline(x=0, color='red', linestyle='--', linewidth=3.0, alpha=0.7)
+                    
+                plt.xlabel('Bootstrapped Mean Launch Deviation Diffs')
+                plt.ylabel('Count')
+                plt.show()
+    
+    
+                # if compare_phase_str == 'baseline':
+    
+                #     is_sig = res.confidence_interval.low > 0 or res.confidence_interval.high < 0
+            
+                #     # return dictionary
+                #     results.append({
+                #                 'water_speed':ws_val,
+                #                 'target': target,
+                #                 'trial': trial,
+                #                 'mean_change': np.mean(diffs),
+                #                 'ci_low': res.confidence_interval.low,
+                #                 'ci_high': res.confidence_interval.high,
+                #                 'n_ppid': len(diffs),
+                #                 'is_sig_baseline_AE': is_sig
+                #         })
+    
+                # else:
+    
+                phase_str = str(compare_phase_str)
+    
+                is_sig = res.confidence_interval.low > 0
+    
+                # return dictionary
+                results.append({
+                            'experiment':experiment,
+                            'water_speed':ws_val,
+                            'target': target,
+                            'trial': trial,
+                            f'mean_change_from_{phase_str}': np.mean(diffs),
+                            f'ci_low_{phase_str}': res.confidence_interval.low,
+                            f'ci_high_{phase_str}': res.confidence_interval.high,
+                            f'n_ppid_{phase_str}': len(diffs),
+                            f'is_sig_from_{phase_str}': is_sig
+                })
+    
+        else:
 
-             # CI bounds
-            ci_low = res.confidence_interval.low
-            ci_high = res.confidence_interval.high
-
-            plt.hist(res.bootstrap_distribution.flatten(), bins=30, alpha=0.7)
-            plt.xlim(-10,20)
-
-            # show CI
-            plt.axvspan(ci_low, ci_high, color='green', alpha=0.15)
-            # show vertical line at 0
-            plt.axvline(x=0, color='red', linestyle='--', linewidth=3.0, alpha=0.7)
+             for (phase, target, trial, ws_val, experiment), group in merged_df.groupby(group_cols, observed=True):
+                diffs = group['diff'].to_numpy()
+    
+                if len(diffs) < 2:
+                    print(f"Skipping n={len(diffs)} | phase={phase} | experiment={experiment} | water_speed={ws_val} | target={target} | trial={trial}")
+                    continue
+    
+                # SciPy bootstrap
+                res = stats.bootstrap(
+                                (diffs,), 
+                                np.mean, 
+                                confidence_level=0.99375, 
+                                n_resamples=n_resamples, 
+                                method='BCa',
+                                random_state=1
+                    )
+    
+    
+                # if trial == 294 or trial == 301: # 203, 209
+                print(f"comparing washout to {compare_phase_str} | phase={phase} | experiment = {experiment} | water_speed = {ws_val} | target = {target} | trial = {trial}")
+    
+                 # CI bounds
+                ci_low = res.confidence_interval.low
+                ci_high = res.confidence_interval.high
+    
+                plt.hist(res.bootstrap_distribution.flatten(), bins=30, alpha=0.7)
+                plt.xlim(-10,20)
+    
+                # show CI
+                plt.axvspan(ci_low, ci_high, color='green', alpha=0.15)
+                # show vertical line at 0
+                plt.axvline(x=0, color='red', linestyle='--', linewidth=3.0, alpha=0.7)
+                    
+                plt.xlabel('Bootstrapped Mean Launch Deviation Diffs')
+                plt.ylabel('Count')
+                plt.show()
+    
+    
+                # if compare_phase_str == 'baseline':
+    
+                #     is_sig = res.confidence_interval.low > 0 or res.confidence_interval.high < 0
+            
+                #     # return dictionary
+                #     results.append({
+                #                 'water_speed':ws_val,
+                #                 'target': target,
+                #                 'trial': trial,
+                #                 'mean_change': np.mean(diffs),
+                #                 'ci_low': res.confidence_interval.low,
+                #                 'ci_high': res.confidence_interval.high,
+                #                 'n_ppid': len(diffs),
+                #                 'is_sig_baseline_AE': is_sig
+                #         })
+    
+                # else:
+    
+                phase_str = str(compare_phase_str)
+    
+                is_sig = res.confidence_interval.low > 0
+    
+                # return dictionary
+                results.append({
+                            'phase':phase,
+                            'experiment':experiment,
+                            'water_speed':ws_val,
+                            'target': target,
+                            'trial': trial,
+                            f'mean_change_from_{phase_str}': np.mean(diffs),
+                            f'ci_low_{phase_str}': res.confidence_interval.low,
+                            f'ci_high_{phase_str}': res.confidence_interval.high,
+                            f'n_ppid_{phase_str}': len(diffs),
+                            f'is_sig_from_{phase_str}': is_sig
+                })
+    
                 
-            plt.xlabel('Bootstrapped Mean Launch Deviation Diffs')
-            plt.ylabel('Count')
-            plt.show()
+                    
+        if include_phases == False:
+            return pd.DataFrame(results).sort_values(['experiment','water_speed','target','trial'])
 
+        else:
+            return pd.DataFrame(results).sort_values(['phase','experiment','water_speed','target','trial'])
 
-            # if compare_phase_str == 'baseline':
-
-            #     is_sig = res.confidence_interval.low > 0 or res.confidence_interval.high < 0
-        
-            #     # return dictionary
-            #     results.append({
-            #                 'water_speed':ws_val,
-            #                 'target': target,
-            #                 'trial': trial,
-            #                 'mean_change': np.mean(diffs),
-            #                 'ci_low': res.confidence_interval.low,
-            #                 'ci_high': res.confidence_interval.high,
-            #                 'n_ppid': len(diffs),
-            #                 'is_sig_baseline_AE': is_sig
-            #         })
-
-            # else:
-
-            phase_str = str(compare_phase_str)
-
-            is_sig = res.confidence_interval.low > 0
-
-            # return dictionary
-            results.append({
-                        'experiment':experiment,
-                        'water_speed':ws_val,
-                        'target': target,
-                        'trial': trial,
-                        f'mean_change_from_{phase_str}': np.mean(diffs),
-                        f'ci_low_{phase_str}': res.confidence_interval.low,
-                        f'ci_high_{phase_str}': res.confidence_interval.high,
-                        f'n_ppid_{phase_str}': len(diffs),
-                        f'is_sig_from_{phase_str}': is_sig
-            })
 
             
-                
-
-        return pd.DataFrame(results).sort_values(['experiment','water_speed','target','trial'])
 
 
 # ////////
