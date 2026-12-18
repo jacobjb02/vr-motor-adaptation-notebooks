@@ -4,6 +4,8 @@ from scipy import stats
 import seaborn as sns
 import seaborn.objects as so
 import matplotlib.pyplot as plt 
+from pathlib import Path
+
 
 
 # Global static color mapping for targets
@@ -23,15 +25,26 @@ def run_bootstrap_new(
     water_state_col,
     trial_col,
     experiment_col,
+    save_path,
     phase_col = 'phase',
     n_trials = 8,
     water_speed_col = 'speed_label',
     compare_phase_str = 'baseline',
     washout_vals = ['washout_1'],
     include_phases=False,
+    save_files=False,
     n_resamples=10000
 ):
 
+        # grab experiment string for folder naming
+        experiment_tags = np.unique(data[experiment_col])
+        # initialize names
+        experiment_tags_string = ''
+
+        # loop through unique experiments and create string to distinguish
+        for i in range(len(experiment_tags)):
+            experiment_tags_string = experiment_tags_string + str(experiment_tags[i])
+            
         # subset baseline to final n trials
         phase_to_compare = data[data[phase_col] == compare_phase_str]
         max_trials = phase_to_compare[trial_col].max()
@@ -77,7 +90,7 @@ def run_bootstrap_new(
                 res = stats.bootstrap(
                                 (diffs,), 
                                 np.mean, 
-                                confidence_level=0.99375, 
+                                confidence_level=0.9875, 
                                 n_resamples=n_resamples, 
                                 method='BCa',
                                 random_state=1
@@ -101,7 +114,41 @@ def run_bootstrap_new(
                     
                 plt.xlabel('Bootstrapped Mean Launch Deviation Diffs')
                 plt.ylabel('Count')
+
+                
+                if save_files == True:
+
+                    # plot name
+                    plot_name = str(experiment) + "_" + str(ws_val) + "_" + str(target) + "_" + str(trial)
+                    print("Plot name:", plot_name)
+
+                    plt.title(plot_name)
+
+                    figure_path = save_path + "/" + experiment_tags_string
+                    p = Path(figure_path)
+
+                    if p.exists():
+                        print('\nPath already exists')
+
+                        print('\nSaving plots...')
+                        plot_path = p / f"{plot_name}.png"
+                        plt.savefig(plot_path, dpi=300) 
+                    
+                        
+                    else:
+                        print("\nPath doesn't exist")
+                        p.mkdir(parents=True, exist_ok=True)
+
+                        print('\nSaving plots...')
+                        plot_path = p / f"{plot_name}.png"
+                        plt.savefig(plot_path, dpi=300) 
+
+                
                 plt.show()
+
+
+                    
+                    # plt.fig.savefig(save_path, dpi=300) 
     
     
                 # if compare_phase_str == 'baseline':
@@ -152,7 +199,7 @@ def run_bootstrap_new(
                 res = stats.bootstrap(
                                 (diffs,), 
                                 np.mean, 
-                                confidence_level=0.99375, 
+                                confidence_level=0.9875, # .99375
                                 n_resamples=n_resamples, 
                                 method='BCa',
                                 random_state=1
@@ -176,7 +223,38 @@ def run_bootstrap_new(
                     
                 plt.xlabel('Bootstrapped Mean Launch Deviation Diffs')
                 plt.ylabel('Count')
+
+                if save_files == True:
+
+                    # plot name
+                    plot_name = str(phase) + "_" + str(experiment) + "_" + str(ws_val) + "_" + str(target) + "_" + str(trial)
+                    print("Plot name:", plot_name)
+
+                    plt.title(plot_name)
+
+                    figure_path = save_path + "/" + experiment_tags_string
+                    p = Path(figure_path)
+
+                    if p.exists():
+                        print('\nPath already exists')
+
+                        print('\nSaving plots...')
+                        plot_path = p / f"{plot_name}.png"
+                        plt.savefig(plot_path, dpi=300) 
+                    
+                        
+                    else:
+                        print("\nPath doesn't exist")
+                        p.mkdir(parents=True, exist_ok=True)
+
+                        print('\nSaving plots...')
+                        plot_path = p / f"{plot_name}.png"
+                        plt.savefig(plot_path, dpi=300)
+                        
+
                 plt.show()
+
+
     
     
                 # if compare_phase_str == 'baseline':
